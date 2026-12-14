@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#ffcc33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="식당 메뉴">
+<title>사내식당 메뉴</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f5f1;--card:#fff;--ink:#16150f;--sub:#6b6a63;--line:#e4e2da;--acc:#ffcc33}
+@media (prefers-color-scheme:dark){:root{--bg:#121210;--card:#1c1b18;--ink:#f2f0e8;--sub:#a3a199;--line:#2e2d29}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif}
+.top{background:var(--acc);color:#16150f;padding:22px 16px 18px}
+.top .in,main{max-width:1240px;margin:0 auto}
+.top h1{margin:0;font-size:clamp(26px,6vw,36px);line-height:1.1;font-weight:800}
+.top p{margin:6px 0 0;font-size:14px}
+.top a{color:inherit}
+main{padding:8px 16px 48px}
+h2{font-size:20px;margin:28px 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.card header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin-bottom:12px}
+h3{margin:0;font-size:18px}
+.meta{font-size:13px;color:var(--sub)}
+.meta a{color:inherit}
+.imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.ph{display:block;border-radius:10px;overflow:hidden;background:var(--line);cursor:zoom-in}
+.ph img{display:block;width:100%;height:auto}
+.ph.broken{padding:24px 12px;text-align:center;color:var(--sub);font-size:14px;cursor:pointer}
+.ph.broken img{display:none}
+.ph.broken::after{content:"이미지를 불러오지 못했어요 · 눌러서 열기"}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:10px}
+summary{display:flex;justify-content:space-between;gap:12px;padding:14px 16px;cursor:pointer;list-style:none;min-height:44px}
+summary::-webkit-details-marker{display:none}
+summary span{color:var(--sub);font-size:14px}
+details[open] summary{border-bottom:1px solid var(--line)}
+.fb{padding:12px 16px 16px}
+.fb .meta{display:block;margin-bottom:10px}
+.empty{color:var(--sub);margin:0}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:9;cursor:zoom-out;padding:8px}
+#lb.on{display:flex}
+#lb img{max-width:100%;max-height:100%;object-fit:contain}
+</style>
+</head>
+<body>
+<div class="top"><div class="in"><h1 id="h">사내식당 메뉴</h1><p id="sub">메뉴를 불러오는 중…</p></div></div>
+<main id="main"></main>
+<div id="lb"><img alt=""></div>
+<script>
+{
+  const DAYS = ['일','월','화','수','목','금','토'];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  // 한국 시간 기준 오늘 (YYYY-MM-DD)
+  const kst = ms => new Date(ms + 9 * 3600e3);
+  const iso = d => d.toISOString().slice(0, 10);
+  const today = iso(kst(Date.now()));
+  const dayLabel = s => { const d = new Date(s + 'T00:00:00Z'); return `${d.getUTCMonth()+1}/${d.getUTCDate()} (${DAYS[d.getUTCDay()]})`; };
+  const stamp = ms => { const d = kst(ms); return `${d.getUTCMonth()+1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}`; };
+  const label = p => p.date ? `${dayLabel(p.date)} ${p.meal || '메뉴'}` : p.title;
+
+  const imgs = p => p.images.length
+    ? `<div class="imgs">${p.images.map(i => `<a class="ph" href="${esc(i.src)}" target="_blank" rel="noopener"><img src="${esc(i.src)}" alt="${esc(p.title)}" loading="lazy" referrerpolicy="no-referrer"${i.w && i.h ? ` width="${+i.w}" height="${+i.h}"` : ''} onerror="this.parentNode.classList.add('broken')"></a>`).join('')}</div>`
+    : '<p class="empty">이미지가 없는 게시물이에요.</p>';
+  const meta = p => `<span class="meta">${p.published ? esc(stamp(p.published)) + ' 게시 · ' : ''}<a href="${esc(p.link)}" target="_blank" rel="noopener">카카오에서 보기</a></span>`;
+  const card = (p, l) => `<article class="card"><header><h3>${esc(l)}</h3>${meta(p)}</header>${imgs(p)}</article>`;
+  const fold = (p, l) => `<details><summary><b>${esc(l)}</b><span>이미지 ${p.images.length}장</span></summary><div class="fb">${meta(p)}${imgs(p)}</div></details>`;
+  const section = (t, html) => html ? `<section><h2>${esc(t)}</h2>${html}</section>` : '';
+
+  function render(data) {
+    const ps = data.posts || [];
+    const byMeal = (a, b) => a.order - b.order || (a.published || 0) - (b.published || 0);
+    const todays = ps.filter(p => p.date === today).sort(byMeal);
+    const weekly = ps.filter(p => p.weekly).sort((a, b) => (b.published || 0) - (a.published || 0));
+    const next = ps.filter(p => p.date && p.date > today).sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
+    const past = ps.filter(p => p.date && p.date < today).sort((a, b) => b.date.localeCompare(a.date) || a.order - b.order);
+    const etc = ps.filter(p => !p.date && !p.weekly);
+
+    document.getElementById('h').textContent = `${dayLabel(today).replace(/^(\d+)\/(\d+)/, '$1월 $2일')} 메뉴`;
+    const sub = document.getElementById('sub');
+    sub.innerHTML = `<a href="${esc(data.channel)}" target="_blank" rel="noopener">르노중앙연구소 카카오톡 채널</a> · ${esc(stamp(data.generated))} 확인`;
+
+    document.getElementById('main').innerHTML =
+      section('오늘 메뉴', todays.length ? todays.map(p => card(p, label(p))).join('')
+        : '<p class="empty">오늘 날짜로 올라온 메뉴가 아직 없어요. 주간 메뉴표를 확인해 보세요.</p>') +
+      section('주간 메뉴표', weekly.map((p, i) => i ? fold(p, p.title) : card(p, p.title)).join('')) +
+      section('다가오는 날', next.map(p => fold(p, label(p))).join('')) +
+      section('지난 메뉴', past.map(p => fold(p, label(p))).join('')) +
+      section('기타 게시물', etc.map(p => fold(p, p.title)).join(''));
+  }
+
+  fetch('menu.json', { cache: 'no-store' })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(render)
+    .catch(e => { document.getElementById('sub').textContent = '메뉴 데이터를 불러오지 못했어요. 잠시 후 새로고침해 주세요.'; console.error(e); });
+
+  const lb = document.getElementById('lb'), big = lb.querySelector('img');
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.ph');
+    if (!a || a.classList.contains('broken')) return;
+    e.preventDefault();
+    big.src = a.querySelector('img').src;
+    lb.classList.add('on');
+  });
+  lb.addEventListener('click', () => { lb.classList.remove('on'); big.removeAttribute('src'); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') lb.click(); });
+}
+</script>
+</body>
+</html>
