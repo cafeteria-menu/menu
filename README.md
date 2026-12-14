@@ -4,7 +4,7 @@
 
 - GitHub Actions가 한국 시간 06:00~21:30 사이 30분마다 채널 게시물을 확인하고, 메뉴 이미지를 내려받아 GitHub Pages로 배포합니다.
 - 이미지는 저장소에 커밋하지 않고 배포본에만 들어갑니다. 저장소 용량이 늘지 않아요.
-- 페이지: `https://liopop622.github.io/renault-cafeteria/`
+- 페이지: `https://cafeteria-menu.github.io/menu/`
 
 ## 처음 설정
 
