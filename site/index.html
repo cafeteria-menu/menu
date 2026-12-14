@@ -41,6 +41,18 @@ details[open] summary{border-bottom:1px solid var(--line)}
 .fb{padding:12px 16px 16px}
 .fb .meta{display:block;margin-bottom:10px}
 .empty{color:var(--sub);margin:0}
+#lunch{max-width:1240px;margin:16px auto 0;padding:0 16px}
+.lc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.big{font-size:30px;font-weight:800;line-height:1.1}
+.big small{display:block;font-size:14px;font-weight:600;color:var(--sub);margin-bottom:4px}
+.lc p{margin:6px 0 0;font-size:14px;color:var(--sub)}
+.lc details{margin:14px 0 0;border-radius:10px}
+.rt{width:100%;border-collapse:collapse;font-size:14px}
+.rt th,.rt td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:center}
+.rt td:first-child{text-align:left;white-space:nowrap}
+.rt td+td,.rt th+th{text-align:right}
+.rt tr.now td{background:rgba(255,204,51,.25);font-weight:600}
+.rt em{font-style:normal;font-size:12px;color:var(--sub)}
 #lb{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:9;cursor:zoom-out;padding:8px}
 #lb.on{display:flex}
 #lb img{max-width:100%;max-height:100%;object-fit:contain}
@@ -48,11 +60,9 @@ details[open] summary{border-bottom:1px solid var(--line)}
 </head>
 <body>
 <div class="top"><div class="in"><h1 id="h">사내식당 메뉴</h1><p id="sub">메뉴를 불러오는 중…</p></div></div>
+<div id="lunch"></div>
 <main id="main"></main>
 <div id="lb"><img alt=""></div>
-<footer style="max-width:1240px;margin:0 auto;padding:0 16px 32px;font-size:13px;color:var(--sub)">
-개인이 만든 비공식 페이지예요. 메뉴는 르노중앙연구소 카카오톡 채널 게시물을 자동으로 모아 보여주며, 회사·식당의 공식 서비스가 아닙니다.
-</footer>
 <script>
 {
   const DAYS = ['일','월','화','수','목','금','토'];
@@ -93,6 +103,34 @@ details[open] summary{border-bottom:1px solid var(--line)}
       section('다가오는 날', next.map(p => fold(p, label(p))).join('')) +
       section('지난 메뉴', past.map(p => fold(p, label(p))).join('')) +
       section('기타 게시물', etc.map(p => fold(p, p.title)).join(''));
+  }
+
+  // ---------- 점심 시간 편성 ----------
+  // 2주 단위로 순서가 바뀌고 3회(6주) 주기로 반복. 2026-09-28(월) 편성표 기준.
+  const DAY = 864e5, BASE = Date.UTC(2026, 8, 28), LAST = Date.UTC(2027, 1, 12);
+  const ROT = [['C','A','B'], ['B','C','A'], ['A','B','C']];
+  const TIMES = ['11:40', '11:55', '12:10'];
+  const md = ms => { const d = new Date(ms); return `${d.getUTCMonth()+1}/${d.getUTCDate()}`; };
+  const fmt = ms => { const d = new Date(ms); return `${d.getUTCMonth()+1}/${d.getUTCDate()} (${DAYS[d.getUTCDay()]})`; };
+  const per = k => { const s = BASE + k * 14 * DAY; return { k, s, e: s + 11 * DAY, o: ROT[((k % 3) + 3) % 3], guess: s > LAST || s < BASE }; };
+  const todayMs = Date.parse(today + 'T00:00:00Z');
+  const curK = Math.floor((todayMs - BASE) / (14 * DAY));
+  const GROUP = 'C'; // M1층
+  const timeOf = p => TIMES[p.o.indexOf(GROUP)];
+  {
+    const c = per(curK), n = per(curK + 1);
+    const rows = [];
+    for (let k = curK - 1; k <= curK + 4; k++) {
+      const p = per(k);
+      rows.push(`<tr class="${k === curK ? 'now' : ''}"><td>${md(p.s)} ~ ${md(p.e)}${p.guess ? ' <em>예상</em>' : ''}</td><td>${timeOf(p)}~</td></tr>`);
+    }
+    document.getElementById('lunch').innerHTML = `<div class="lc">
+      <div class="big"><small>M1층 점심 시간</small>${timeOf(c)}부터</div>
+      <p>${fmt(c.s)} ~ ${fmt(c.e)} 편성${c.guess ? ' (표 이후 예상)' : ''} · ${fmt(n.s)}부터는 ${timeOf(n)}</p>
+      <details><summary><b>M1층 점심 시간표</b><span>2주마다 변경</span></summary>
+        <div class="fb"><table class="rt"><thead><tr><th style="text-align:left">기간</th><th>점심 시간</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+        <p>"예상"은 지금까지의 순서(6주 주기)를 이어서 계산한 값이에요. 새 편성표가 나오면 달라질 수 있어요.</p></div>
+      </details></div>`;
   }
 
   fetch('menu.json', { cache: 'no-store' })
